@@ -1,0 +1,8 @@
+node_modules/
+.vercel/
+
+# made by the film scripts
+films/*/wav/
+films/*/narration.wav
+films/*/timeline.json
+tests/shots/

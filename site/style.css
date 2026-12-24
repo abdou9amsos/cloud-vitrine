@@ -1,0 +1,92 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #0c0a24);
+  --ink: light-dark(#170f3d, #f0edff);
+  --soft: light-dark(#55508a, #bcb6ea);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    17px/1.55 'Red Hat Text',
+    system-ui,
+    sans-serif;
+}
+main {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: clamp(36px, 6vw, 84px) max(5vw, 16px);
+}
+h1,
+h2 {
+  font-family: 'Red Hat Display', system-ui, sans-serif;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  margin: 0;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(38px, 5vw, 60px);
+}
+h2 {
+  font-size: clamp(24px, 2.6vw, 32px);
+  margin-top: 18px;
+}
+p {
+  margin: 0;
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+h1 + p {
+  margin-top: 18px;
+}
+.code {
+  white-space: nowrap;
+}
+.soft {
+  color: var(--soft);
+  font-size: 15px;
+}
+.soft a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+.lessons {
+  display: grid;
+  gap: 36px;
+  margin-block: clamp(32px, 4vw, 52px);
+}
+@media (min-width: 760px) {
+  .lessons {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.lessons a {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 18px;
+}
+.lessons a:hover h2 {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+.lessons h2 + p {
+  margin-top: 6px;
+}
+.lessons img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+  border-radius: 18px;
+}
+:focus-visible {
+  outline: 3px solid #d93a0b;
+  outline-offset: 6px;
+}

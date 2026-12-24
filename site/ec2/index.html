@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>EC2 explained | Cloud Vitrine</title>
+    <meta
+      name="description"
+      content="An interactive lesson on Amazon EC2 for the AWS Cloud Practitioner exam (CLF-C02): a short film, animations you can control and a quiz."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500..800&family=Red+Hat+Text:wght@400..700&family=Red+Hat+Mono:wght@400..700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="band night">
+      <div class="in cols">
+        <div>
+          <h1>How EC2 keeps an online shop open</h1>
+          <p>
+            This lesson has seven chapters. Each one solves a problem that the one before it leaves behind, and this
+            small shop uses all seven at once.
+          </p>
+          <p>Send it more visitors, break a server, cut the power. The chapters below explain why it survives.</p>
+        </div>
+        <figure class="stage">
+          <canvas
+            id="shopStage"
+            role="img"
+            aria-label="Visitors enter through a load balancer, which spreads them over servers in two Availability Zones. An Auto Scaling group adds, removes and replaces the servers."
+          ></canvas>
+          <div class="deck">
+            <p class="log" id="hLog" aria-live="polite">
+              3 servers share 300 visitors a second, so each one works at 40%.
+            </p>
+            <dl class="read">
+              <div>
+                <dt>Servers running</dt>
+                <dd id="hRun">3</dd>
+              </div>
+              <div>
+                <dt>Average CPU</dt>
+                <dd id="hCpu">40%</dd>
+              </div>
+              <div>
+                <dt>Turned away</dt>
+                <dd id="hLost">0</dd>
+              </div>
+            </dl>
+            <div class="slide">
+              <label for="hV">Visitors per second</label
+              ><input type="range" id="hV" min="0" max="1000" step="50" value="300" /><output id="hVo" for="hV"
+                >300</output
+              >
+            </div>
+            <div class="btns">
+              <button class="btn hot" id="hBreak">Break a server</button
+              ><button class="btn hot" id="hZone">Cut power in Zone A</button
+              ><label class="sw"><input type="checkbox" id="hAuto" checked />Auto Scaling</label>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </header>
+
+    <nav aria-label="Chapters">
+      <div class="scroll">
+        <a href="#film">Film</a><a href="#instance">Instance</a><a href="#types">Types</a><a href="#pricing">Pricing</a
+        ><a href="#ami">AMI</a><a href="#scaling">Scaling</a><a href="#elb">Load balancer</a
+        ><a href="#asg">Auto Scaling</a><a href="#details">Details</a><a href="#quiz">Quiz</a>
+      </div>
+    </nav>
+
+    <main>
+      <section class="band" id="film">
+        <div class="in">
+          <div class="lead">
+            <h2>The whole lesson in three minutes</h2>
+            <p>
+              Start here. The film tells the story once, then each chapter lets you try it. The voice is synthetic, and
+              the captions are part of the picture.
+            </p>
+          </div>
+          <div class="film">
+            <div>
+              <div class="screen">
+                <video
+                  id="v"
+                  aria-label="Film: Amazon EC2 in three minutes"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  poster="poster.jpg"
+                  src="film.mp4"
+                ></video
+                ><button class="btn" id="vPlay" hidden>
+                  <svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true">
+                    <path d="M0 0v14l12-7z" fill="currentColor" /></svg
+                  >Play the film
+                </button>
+              </div>
+              <p id="vMsg" class="small soft" aria-live="polite"></p>
+            </div>
+            <ul class="chap" id="chap"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="band field" id="instance">
+        <div class="in">
+          <div class="lead">
+            <h2>An instance is a rented computer</h2>
+            <div>
+              <p>
+                EC2 rents you virtual machines, billed by the second. You choose the system (Linux, Windows or macOS),
+                the processor, the memory, the disk and the network, and you manage everything inside. AWS manages the
+                building, the power and the hardware. The exam calls that split infrastructure as a service (IaaS).
+              </p>
+              <p>
+                The shop’s first server has a public IP address, so anyone on the internet can knock. Its security group
+                is the firewall that decides who comes in. Open and close the ports, then stop the instance and see
+                which data survives.
+              </p>
+            </div>
+          </div>
+          <figure class="stage">
+            <canvas
+              id="anatomy"
+              role="img"
+              aria-label="A server inside a security group. Visitors arrive on port 80 and port 22. An instance store sits inside the machine, while an EBS volume and an EFS folder are connected by network."
+            ></canvas>
+            <div class="deck">
+              <p class="log" id="aLog" aria-live="polite">
+                Shoppers come in through port 80. The security group refuses port 22.
+              </p>
+              <div class="btns">
+                <label class="sw"><input type="checkbox" id="p80" checked />Port 80, web</label
+                ><label class="sw"><input type="checkbox" id="p22" />Port 22, remote login</label
+                ><button class="btn" id="aStop">Stop the instance</button>
+              </div>
+            </div>
+          </figure>
+          <div class="facts" id="stores"></div>
+          <div class="lead">
+            <div>
+              <h3>User data, the script that runs at first boot</h3>
+              <p style="margin-top: 8px">
+                Paste this when you launch, and the web server installs itself. It runs once, at the first boot, as the
+                administrator (root).
+              </p>
+            </div>
+            <div class="code">
+              <pre id="ud"><code>#!/bin/bash
+dnf install -y httpd
+echo "The shop is open" &gt; /var/www/html/index.html
+systemctl enable --now httpd</code></pre>
+              <button class="btn" id="udCopy">Copy</button>
+            </div>
+          </div>
+          <p class="trap">
+            <b>Exam trap.</b> If the data must survive a stop, instance store is always the wrong answer. The
+            <i>d</i> in c5d tells you that instance has one.
+          </p>
+          <p class="watch">
+            Watch: <a href="https://www.youtube.com/watch?v=t48aVpw6kkI">What is Amazon EC2?</a>
+            <span class="soft">Amazon Web Services, 3 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="types">
+        <div class="in">
+          <div class="lead">
+            <h2>The name tells you what you are renting</h2>
+            <div>
+              <p>
+                Pick a server to take its name apart. The bars show the number that separates the families: how much
+                memory comes with each processor.
+              </p>
+            </div>
+          </div>
+          <div class="name" id="dName" aria-live="polite"></div>
+          <div class="keys" id="dKeys"></div>
+          <div class="rows page" id="dRows"></div>
+          <p>
+            Same letters, bigger size: same balance, more of everything, network speed included. One m5.8xlarge has the
+            processors and memory of four m5.2xlarge.
+          </p>
+          <p class="trap">
+            <b>Exam trap.</b> The question describes a job, never a letter. Video encoding or batch work: C. Database or
+            cache in memory: R or X. Heavy reading and writing on local disks: I, D or H. Nothing special: T or M.
+          </p>
+        </div>
+      </section>
+
+      <section class="band field" id="pricing">
+        <div class="in page">
+          <div class="lead">
+            <h2>You pay for freedom, or for commitment</h2>
+            <div>
+              <p>
+                The machine is the same in every row. What changes is what you promise AWS, and what AWS may do to you.
+                Slide the hours to see when a promise pays off.
+              </p>
+            </div>
+          </div>
+          <div class="slide">
+            <label for="payH">Hours the server runs each month</label
+            ><input type="range" id="payH" min="0" max="730" step="10" value="300" /><output id="payHo" for="payH"
+              >300</output
+            >
+          </div>
+          <p class="say" id="paySay" aria-live="polite"></p>
+          <div id="payRows"></div>
+          <p class="soft small">
+            Example: one m4.large at $0.10 an hour, 730 hours in a month. Each bar uses the largest discount AWS
+            advertises for that option. Most instance types get less.
+          </p>
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>If EC2 were a hotel</th>
+                <th>Clue in the question</th>
+                <th>Discount</th>
+              </tr>
+            </thead>
+            <tbody id="hotel"></tbody>
+          </table>
+          <p class="trap">
+            <b>Exam trap.</b> Reserved Instances and Savings Plans lower the price. Capacity Reservations keep the room
+            free. If a question asks for both, combine them.
+          </p>
+          <p class="watch">
+            Watch: <a href="https://www.youtube.com/watch?v=le9oe5Tc5vU">Amazon EC2 Spot Instances</a>
+            <span class="soft">Amazon Web Services, 2 min</span>. Longer:
+            <a href="https://www.youtube.com/watch?v=KW5Ny0I3T8E">Savings Plans and Reserved Instances</a>
+            <span class="soft">AWS Events, 55 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="ami">
+        <div class="in">
+          <div class="lead">
+            <h2>An AMI is a server you can stamp out again</h2>
+            <div>
+              <p>
+                The shop needs a second server. Rebuilding it by hand takes time, and the copy ends up slightly
+                different. So you save the first one as an Amazon Machine Image: its system, its software, its settings,
+                and a snapshot of its EBS disks.
+              </p>
+            </div>
+          </div>
+          <figure class="stage">
+            <canvas
+              id="amiStage"
+              role="img"
+              aria-label="A server is saved as an image, identical servers are launched from it, and the image is copied to a second Region."
+            ></canvas>
+            <div class="deck">
+              <p class="log" id="iLog" aria-live="polite">Server 1 is installed and set up the way you want it.</p>
+              <div class="btns">
+                <button class="btn" id="iNext">Create the image</button
+                ><button class="btn" id="iReset" disabled>Start again</button>
+              </div>
+            </div>
+          </figure>
+          <div class="facts">
+            <div>
+              <h3>Public</h3>
+              <p>Made by AWS, such as Amazon Linux 2023.</p>
+            </div>
+            <div>
+              <h3>Custom <span class="soft" lang="fr">personnalisée</span></h3>
+              <p>Made by you, and kept up to date by you.</p>
+            </div>
+            <div>
+              <h3>AWS Marketplace</h3>
+              <p>Made and often sold by another company, ready to run.</p>
+            </div>
+            <div>
+              <h3>AMI or user data?</h3>
+              <p>Put what never changes in the image, and what changes at each launch in user data.</p>
+            </div>
+          </div>
+          <p class="trap">
+            <b>Exam trap.</b> An AMI belongs to one Region. To launch the same server elsewhere, copy the AMI there
+            first.
+          </p>
+        </div>
+      </section>
+
+      <section class="band field" id="scaling">
+        <div class="in">
+          <div class="lead">
+            <h2>Grow wider, because one big server is one big risk</h2>
+            <div>
+              <p>
+                Two shops, the same visitors, the same power cut. The first buys a bigger machine (vertical scaling, or
+                scale up). The second adds machines, the way a call center adds operators (horizontal scaling, or scale
+                out). It spreads them over two Availability Zones, which are separate groups of data centers in the same
+                Region.
+              </p>
+            </div>
+          </div>
+          <div class="duo">
+            <figure class="stage">
+              <h3>Taller: one bigger server</h3>
+              <canvas id="tall" role="img" aria-label="A shop that runs on one server in Zone A."></canvas>
+              <div class="deck"><p class="log" id="tLog" aria-live="polite">One t2.micro serves everyone.</p></div>
+            </figure>
+            <figure class="stage">
+              <h3>Wider: more servers, two zones</h3>
+              <canvas
+                id="wide"
+                role="img"
+                aria-label="A shop that runs on several small servers in Zone A and Zone B."
+              ></canvas>
+              <div class="deck">
+                <p class="log" id="wLog" aria-live="polite">Two t2.micro share the work, one in each zone.</p>
+              </div>
+            </figure>
+          </div>
+          <div class="btns">
+            <button class="btn" id="sMore">Send more visitors</button
+            ><button class="btn hot" id="sCut">Cut power in Zone A</button
+            ><button class="btn" id="sReset">Start again</button>
+          </div>
+          <div class="facts">
+            <div>
+              <h3>Scalability <span class="soft" lang="fr">évolutivité</span></h3>
+              <p>Can it take more load? Taller or wider both count.</p>
+            </div>
+            <div>
+              <h3>Elasticity <span class="soft" lang="fr">élasticité</span></h3>
+              <p>Does it follow the load by itself, up and back down?</p>
+            </div>
+            <div>
+              <h3>High availability <span class="soft" lang="fr">haute disponibilité</span></h3>
+              <p>Does it stay open when a whole zone fails? That takes at least two zones.</p>
+            </div>
+            <div>
+              <h3>Agility <span class="soft" lang="fr">agilité</span></h3>
+              <p>
+                How fast can your team get new resources? Minutes instead of weeks. It has nothing to do with traffic.
+              </p>
+            </div>
+          </div>
+          <p class="trap">
+            <b>Exam trap.</b> Scaling up still has a place: a single database server that can’t be split. It ends at the
+            largest size AWS sells, and changing the size means a restart.
+          </p>
+        </div>
+      </section>
+
+      <section class="band night" id="elb">
+        <div class="in">
+          <div class="lead">
+            <h2>One address in front, healthy servers behind</h2>
+            <div>
+              <p>
+                Customers use one address, a DNS name. The load balancer takes every request, sends it to a server that
+                passed its last health check, in any of its zones, and carries the answer back. It can also handle HTTPS
+                encryption so the servers don’t have to. AWS runs it and repairs it for you.
+              </p>
+            </div>
+          </div>
+          <div class="trio">
+            <figure class="stage">
+              <h3>Application (ALB)</h3>
+              <canvas
+                id="alb"
+                role="img"
+                aria-label="An Application Load Balancer reads each web request and sends /cart and /images to different servers."
+              ></canvas>
+              <div class="txt">
+                <p>Reads the web request, so it can choose by path, header or cookie.</p>
+                <dl>
+                  <dt>Layer</dt>
+                  <dd>7</dd>
+                  <dt>Speaks</dt>
+                  <dd>HTTP, HTTPS, gRPC</dd>
+                  <dt>Pick it for</dt>
+                  <dd>Websites, containers, Lambda</dd>
+                </dl>
+              </div>
+            </figure>
+            <figure class="stage">
+              <h3>Network (NLB)</h3>
+              <canvas
+                id="nlb"
+                role="img"
+                aria-label="A Network Load Balancer passes a very fast stream of connections through one fixed IP address."
+              ></canvas>
+              <div class="txt">
+                <p>Looks only at the connection, so it handles millions of requests a second with very little delay.</p>
+                <dl>
+                  <dt>Layer</dt>
+                  <dd>4</dd>
+                  <dt>Speaks</dt>
+                  <dd>TCP, UDP, TLS</dd>
+                  <dt>Pick it for</dt>
+                  <dd>Games, trading, a fixed IP address per zone</dd>
+                </dl>
+              </div>
+            </figure>
+            <figure class="stage">
+              <h3>Gateway (GWLB)</h3>
+              <canvas
+                id="gwlb"
+                role="img"
+                aria-label="A Gateway Load Balancer sends all traffic through a firewall, which stops bad packets before they reach the server."
+              ></canvas>
+              <div class="txt">
+                <p>Sends all traffic through security machines before it reaches your servers.</p>
+                <dl>
+                  <dt>Layer</dt>
+                  <dd>3</dd>
+                  <dt>Speaks</dt>
+                  <dd>Any IP packet, using GENEVE</dd>
+                  <dt>Pick it for</dt>
+                  <dd>Firewalls, intrusion detection</dd>
+                </dl>
+              </div>
+            </figure>
+          </div>
+          <p>
+            The fourth type, the Classic Load Balancer (CLB), is the previous generation. Old applications still use it.
+            Don’t choose it for a new one.
+          </p>
+          <p class="trap">
+            <b>Exam trap.</b> The load balancer stops sending visitors to a broken server. It doesn’t replace that
+            server. Replacing is the Auto Scaling group’s job.
+          </p>
+          <p class="watch">
+            Watch: <a href="https://www.youtube.com/watch?v=Wjc_ka1W54g">Elastic Load Balancing, how it works</a>
+            <span class="soft">Digital Cloud Training, 6 min</span>. Longer:
+            <a href="https://www.youtube.com/watch?v=p0YZBF03r5A">How to choose the right load balancer</a>
+            <span class="soft">AWS Events, 45 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="asg">
+        <div class="in">
+          <div class="lead">
+            <h2>Let the number of servers follow the crowd</h2>
+            <div>
+              <p>
+                An Auto Scaling group needs a launch template (which AMI, which type, which security group) and three
+                numbers: minimum, desired and maximum. It keeps the desired number running, replaces any server that
+                fails, and registers each new one with the load balancer.
+              </p>
+              <p>
+                A scaling policy changes the desired number during the day. It scales out (adds servers) or scales in
+                (removes them). Dynamic policies wait for a CloudWatch alarm, such as average CPU above 70%.
+              </p>
+              <p>
+                This is a Friday with a big match in the evening. Choose a policy and see whether the servers arrive in
+                time.
+              </p>
+            </div>
+          </div>
+          <div class="day page">
+            <div class="pol" id="pol" role="radiogroup" aria-label="Scaling policy"></div>
+            <figure class="chart">
+              <div class="legend">
+                <span style="--c: var(--blue)">Servers running</span><span style="--c: var(--mark)">Servers needed</span
+                ><span class="gap" style="--c: var(--mark)">Too few: the shop slows down</span>
+              </div>
+              <svg
+                id="dayC"
+                role="img"
+                tabindex="0"
+                aria-label="Servers running and servers needed over one day. Use the left and right arrow keys to read values."
+              ></svg>
+              <p id="dayR" class="small" aria-live="polite" style="min-height: 3.1em"></p>
+              <div class="set">
+                <div class="slide">
+                  <label for="gMin">Min</label><input type="range" id="gMin" min="1" max="6" value="2" /><output
+                    id="gMino"
+                    for="gMin"
+                    >2</output
+                  >
+                </div>
+                <div class="slide">
+                  <label for="gMax">Max</label><input type="range" id="gMax" min="4" max="12" value="12" /><output
+                    id="gMaxo"
+                    for="gMax"
+                    >12</output
+                  >
+                </div>
+                <label class="sw"><input type="checkbox" id="gRush" />Surprise rush at 14:30</label>
+              </div>
+            </figure>
+          </div>
+          <p class="soft small">
+            Simulated day. A server needs 10 minutes to start. “Too slow” means the average CPU is above 70%. Predictive
+            scaling only ever adds servers, so its line assumes a second policy removes them.
+          </p>
+          <details>
+            <summary>Show the day as a table</summary>
+            <div class="scroll"><table id="dayT"></table></div>
+          </details>
+          <p>
+            In real life you combine them: scheduled or predictive for the rush you expect, target tracking for the one
+            you don’t. Tick the surprise rush to see why.
+          </p>
+          <p class="trap">
+            <b>Exam trap.</b> Look for the clue. A known date and time: scheduled. A pattern learned from past traffic:
+            predictive. “Keep average CPU at 40%”: target tracking.
+          </p>
+          <p class="watch">
+            Watch: <a href="https://www.youtube.com/watch?v=rcWgcFMlwFw">EC2 Auto Scaling, how it works</a>
+            <span class="soft">Digital Cloud Training, 8 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band field" id="details">
+        <div class="in">
+          <div class="lead">
+            <h2>Nine details to get right</h2>
+            <p>
+              Each line was checked against AWS’s own page on 24 December 2026. Some changed recently, so older courses
+              and practice questions may still teach the previous version.
+            </p>
+          </div>
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Topic</th>
+                <th>What is true today</th>
+                <th>AWS source</th>
+              </tr>
+            </thead>
+            <tbody id="facts"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="band night" id="quiz">
+        <div class="in">
+          <div class="lead">
+            <h2>Twelve questions in the style of the exam</h2>
+            <p>
+              Answer from memory. Each answer explains why the tempting choice is wrong, and the end tells you which
+              chapter to read again.
+            </p>
+          </div>
+          <div class="exam">
+            <div class="quiz" id="qz"></div>
+            <aside>
+              <h3>The real exam</h3>
+              <dl class="nums">
+                <div>
+                  <dt>questions</dt>
+                  <dd>65</dd>
+                </div>
+                <div>
+                  <dt>minutes</dt>
+                  <dd>90</dd>
+                </div>
+                <div>
+                  <dt>USD</dt>
+                  <dd>100</dd>
+                </div>
+              </dl>
+              <p>
+                Its code is CLF-C02, and you can take it in French.
+                <a href="https://aws.amazon.com/certification/certified-cloud-practitioner/">Exam page</a>
+              </p>
+              <p>
+                AWS also gives away an
+                <a
+                  href="https://skillbuilder.aws/learn/E4W52ZKK6P/official-practice-question-set-aws-certified-cloud-practitioner-clfc02--english/RJSZKD3MG3"
+                  >official set of 20 practice questions</a
+                >.
+              </p>
+              <p>Next lesson: <a href="../vpc/">VPC explained</a>, the network around these servers.</p>
+            </aside>
+          </div>
+          <p class="soft small">
+            Part of <a href="../">Cloud Vitrine</a>. Independent study material, based on a French revision sheet by
+            <a href="https://lecloudfacile.com">LeCloudFacile</a>. Not made or endorsed by AWS.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script src="lesson.js"></script>
+  </body>
+</html>

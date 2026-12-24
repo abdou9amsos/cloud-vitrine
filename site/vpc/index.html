@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>VPC explained | Cloud Vitrine</title>
+    <meta
+      name="description"
+      content="An interactive lesson on Amazon VPC for the AWS Cloud Practitioner exam (CLF-C02): a short film, animations you can control and a quiz."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500..800&family=Red+Hat+Text:wght@400..700&family=Red+Hat+Mono:wght@400..700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="band night">
+      <div class="in cols">
+        <div>
+          <h1>How a VPC decides who gets in</h1>
+          <p>
+            A VPC is a private network inside AWS, with walls, doors, guards and roads. Here is one at work, around a
+            small online shop.
+          </p>
+          <p>
+            Follow a packet and see where it stops. Then close a gateway and send it again. The chapters below explain
+            each check.
+          </p>
+        </div>
+        <figure class="stage">
+          <canvas
+            id="net"
+            role="img"
+            aria-label="Customers, an update server and a stranger sit on the internet. An internet gateway leads into the VPC, where a web server and a NAT gateway stand in the public subnet and a database stands in the private subnet. One packet travels at a time and stops at the first check that refuses it."
+          ></canvas>
+          <div class="deck">
+            <p class="log" id="hLog" aria-live="polite"></p>
+            <dl class="read">
+              <div>
+                <dt>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 13V7a5 5 0 0 1 10 0v6" /></svg
+                  >Route
+                </dt>
+                <dd id="hRoute"></dd>
+              </div>
+              <div>
+                <dt>
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+                    <path d="M7 0l6 2v5c0 4-3 6-6 7-3-1-6-3-6-7V2z" /></svg
+                  >Network ACL
+                </dt>
+                <dd id="hAcl"></dd>
+              </div>
+              <div>
+                <dt>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                  >
+                    <rect x="1" y="1" width="12" height="12" rx="3" /></svg
+                  >Security group
+                </dt>
+                <dd id="hSg"></dd>
+              </div>
+            </dl>
+            <div class="btns pick" id="hPick" role="group" aria-label="Packet to follow"></div>
+            <div class="btns">
+              <label class="sw"><input type="checkbox" id="hIgw" checked />Internet gateway</label
+              ><label class="sw"><input type="checkbox" id="hNat" checked />NAT gateway</label>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </header>
+
+    <nav aria-label="Chapters">
+      <div class="scroll">
+        <a href="#film">Film</a><a href="#vpc">VPC</a><a href="#routes">Routes</a><a href="#security">Security</a
+        ><a href="#logs">Flow logs</a><a href="#connect">Peering</a><a href="#hybrid">Hybrid</a
+        ><a href="#client">Client VPN</a><a href="#clues">Clues</a><a href="#details">Details</a
+        ><a href="#quiz">Quiz</a>
+      </div>
+    </nav>
+
+    <main>
+      <section class="band" id="film">
+        <div class="in">
+          <div class="lead">
+            <h2>The whole lesson in three minutes</h2>
+            <p>
+              Start here. The film draws the network piece by piece, then each chapter lets you try one piece. The voice
+              is synthetic, and the captions are part of the picture.
+            </p>
+          </div>
+          <div class="film">
+            <div>
+              <div class="screen">
+                <video
+                  id="v"
+                  aria-label="Film: Amazon VPC in three minutes"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  poster="poster.jpg"
+                  src="film.mp4"
+                ></video
+                ><button class="btn" id="vPlay" hidden>
+                  <svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true">
+                    <path d="M0 0v14l12-7z" fill="currentColor" /></svg
+                  >Play the film
+                </button>
+              </div>
+              <p id="vMsg" class="small soft" aria-live="polite"></p>
+            </div>
+            <ul class="chap" id="chap"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="band field" id="vpc">
+        <div class="in">
+          <div class="lead">
+            <h2>A VPC is your own network inside AWS</h2>
+            <div>
+              <p>
+                Many customers share AWS’s buildings. A Virtual Private Cloud is the part of the network that belongs to
+                you alone. You choose its range of addresses, cut it into subnets, and decide where the doors are.
+              </p>
+              <p>
+                A range is written like <span class="mono">10.0.0.0/16</span>. The number after the slash says how many
+                of the 32 bits never change, so a smaller number means a bigger range. Slide it to cut the same VPC into
+                larger or smaller subnets.
+              </p>
+            </div>
+          </div>
+          <figure class="stage">
+            <canvas
+              id="cut"
+              role="img"
+              aria-label="A square stands for the 65,536 addresses of the VPC. It is cut into equal subnets, and one subnet is enlarged to show which of its addresses AWS keeps."
+            ></canvas>
+            <div class="deck">
+              <p class="log" id="cLog" aria-live="polite"></p>
+              <dl class="read">
+                <div>
+                  <dt>Subnets that fit</dt>
+                  <dd id="cSub"></dd>
+                </div>
+                <div>
+                  <dt>Addresses in each</dt>
+                  <dd id="cAll"></dd>
+                </div>
+                <div>
+                  <dt>Yours to use</dt>
+                  <dd id="cUse"></dd>
+                </div>
+              </dl>
+              <div class="slide">
+                <label for="cN">Size of each subnet</label
+                ><input type="range" id="cN" min="17" max="28" value="24" /><output id="cNo" for="cN">/24</output>
+              </div>
+            </div>
+          </figure>
+          <div class="facts">
+            <div>
+              <h3>VPC</h3>
+              <p>
+                Covers one Region, with all its Availability Zones. The largest range is a /16, the smallest a /28. You
+                can add a second range later, but you can’t resize the first.
+              </p>
+            </div>
+            <div>
+              <h3>Subnet <span class="soft" lang="fr">sous-réseau</span></h3>
+              <p>
+                One slice of the range, in one Availability Zone. To survive the loss of a zone you need a subnet in
+                each of two zones.
+              </p>
+            </div>
+            <div>
+              <h3>Default VPC <span class="soft" lang="fr">VPC par défaut</span></h3>
+              <p>
+                Already there in every Region, with an internet gateway and one public subnet per zone. That is why a
+                first instance works without any network setup.
+              </p>
+            </div>
+            <div>
+              <h3>Five addresses short</h3>
+              <p>
+                In every subnet AWS keeps the first four addresses and the last one, for its router, its DNS server and
+                later use.
+              </p>
+            </div>
+          </div>
+          <p class="trap">
+            <b>Exam trap.</b> A VPC covers every zone of its Region, and a subnet never leaves its zone. So high
+            availability starts with two subnets in two zones.
+          </p>
+          <p class="watch">
+            Watch:
+            <a href="https://www.youtube.com/watch?v=t3HZ9een5aQ" lang="fr">Introduction au service Amazon VPC</a>
+            <span class="soft">LeCloudFacile, in French, 15 min</span>. In English:
+            <a href="https://www.youtube.com/watch?v=tVuZSBrLM0A">Understanding Amazon VPC</a>
+            <span class="soft">Digital Cloud Training, 9 min</span>. To practice:
+            <a href="https://www.youtube.com/watch?v=FKv_eB5Kvig" lang="fr">Créer son 1er VPC</a>
+            <span class="soft">LeCloudFacile, in French, 23 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="routes">
+        <div class="in">
+          <div class="lead">
+            <h2>A subnet is public because of one route</h2>
+            <div>
+              <p>
+                No setting says “public”. Each subnet follows a route table, a list of “to go there, leave by this
+                door”. If the line <span class="mono">0.0.0.0/0</span>, which means everywhere else, leads to an
+                internet gateway, the subnet is public.
+              </p>
+              <p>
+                Choose where that line leads. The subnet turns green when it is public and blue when it is private, the
+                colors AWS uses in its own diagrams.
+              </p>
+            </div>
+          </div>
+          <figure class="stage">
+            <canvas
+              id="door"
+              role="img"
+              aria-label="A server in a subnet, with the internet on the other side of an internet gateway. Dots show which connections pass and which are refused."
+            ></canvas>
+            <div class="deck">
+              <p class="log" id="rLog" aria-live="polite"></p>
+              <dl class="read">
+                <div>
+                  <dt>This subnet is</dt>
+                  <dd id="rIs"></dd>
+                </div>
+                <div>
+                  <dt>Internet can call it</dt>
+                  <dd id="rIn"></dd>
+                </div>
+                <div>
+                  <dt>It can call out</dt>
+                  <dd id="rOut"></dd>
+                </div>
+              </dl>
+              <table class="rt">
+                <caption>
+                  Route table of the subnet
+                </caption>
+                <thead>
+                  <tr>
+                    <th>To go to</th>
+                    <th>Leave by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>10.0.0.0/16</td>
+                    <td>local</td>
+                  </tr>
+                  <tr>
+                    <td id="rDst">0.0.0.0/0</td>
+                    <td id="rTo"></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="btns pick" id="rPick" role="group" aria-label="Where 0.0.0.0/0 leads"></div>
+              <div class="btns">
+                <label class="sw"><input type="checkbox" id="rIp" checked />Server has a public IP address</label>
+              </div>
+            </div>
+          </figure>
+          <div class="facts">
+            <div>
+              <h3>Internet gateway <span class="soft" lang="fr">passerelle Internet</span></h3>
+              <p>
+                A door that opens both ways, one per VPC. The gateway is free. You pay for data going out and for each
+                public IPv4 address.
+              </p>
+            </div>
+            <div>
+              <h3>NAT gateway <span class="soft" lang="fr">passerelle NAT</span></h3>
+              <p>
+                A door that only opens from the inside. In Ohio it costs $0.045 an hour plus $0.045 per GB, so about $33
+                a month before the first byte.
+              </p>
+            </div>
+            <div>
+              <h3>Route table <span class="soft" lang="fr">table de routage</span></h3>
+              <p>
+                The most precise line wins. The local line is always there, so the subnets of a VPC can always find each
+                other.
+              </p>
+            </div>
+            <div>
+              <h3>New since November 2025</h3>
+              <p>
+                A regional NAT gateway serves every zone and needs no public subnet. The older kind is now called zonal,
+                and it still stands in a public subnet.
+              </p>
+            </div>
+          </div>
+          <p class="trap">
+            <b>Exam trap.</b> The NAT gateway stands in the public subnet and serves the private one. An answer that
+            places it inside the private subnet is there to catch you.
+          </p>
+          <p class="watch">
+            Watch: <a href="https://www.youtube.com/watch?v=H_py7ftQlVk" lang="fr">Comprendre les sous-réseaux</a>
+            <span class="soft">LeCloudFacile, in French, 9 min</span>. In English:
+            <a href="https://www.youtube.com/watch?v=u7obme-h3bc">What is an Internet Gateway?</a>
+            <span class="soft">Be A Better Dev, 15 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band field" id="security">
+        <div class="in">
+          <div class="lead">
+            <h2>Two guards, and only one of them remembers</h2>
+            <div>
+              <p>
+                Every packet that enters a subnet meets the network ACL (<i lang="fr"
+                  >liste de contrôle d’accès réseau</i
+                >) at the edge, then the security group (<i lang="fr">groupe de sécurité</i>) around the server. The
+                answer meets both again on its way out.
+              </p>
+              <p>
+                The security group is stateful (<i lang="fr">avec état</i>): it remembers the request and lets the
+                answer go. The network ACL is stateless (<i lang="fr">sans état</i>): it forgets at once, so answers
+                need a rule of their own. Remove a rule and see who it stops.
+              </p>
+            </div>
+          </div>
+          <figure class="stage">
+            <canvas
+              id="guard"
+              role="img"
+              aria-label="Three paths cross two guards. An attacker and a customer call the web server, and the server’s answer goes back to the customer."
+            ></canvas>
+            <div class="deck">
+              <p class="log" id="sLog" aria-live="polite"></p>
+              <div class="guards">
+                <div>
+                  <h3>Network ACL <span class="soft">at the edge of the subnet</span></h3>
+                  <label class="rule"
+                    ><input type="checkbox" id="s90" checked /><span>in 90</span><b class="no">DENY</b
+                    ><span>everything from 198.51.100.9</span></label
+                  >
+                  <label class="rule"
+                    ><input type="checkbox" id="s100" checked /><span>in 100</span><b>ALLOW</b
+                    ><span>port 443 from anywhere</span></label
+                  >
+                  <div class="rule">
+                    <span></span><span>in *</span><b class="no">DENY</b><span>everything else</span>
+                  </div>
+                  <label class="rule"
+                    ><input type="checkbox" id="sAns" checked /><span>out 100</span><b>ALLOW</b
+                    ><span>answers, on ports 1024 to 65535</span></label
+                  >
+                  <div class="rule">
+                    <span></span><span>out *</span><b class="no">DENY</b><span>everything else</span>
+                  </div>
+                </div>
+                <div>
+                  <h3>Security group <span class="soft">around the server</span></h3>
+                  <label class="rule"
+                    ><input type="checkbox" id="sIn" checked /><span>in</span><b>ALLOW</b
+                    ><span>port 443 from anywhere</span></label
+                  >
+                  <label class="rule"
+                    ><input type="checkbox" id="sOut" checked /><span>out</span><b>ALLOW</b
+                    ><span>everything</span></label
+                  >
+                  <p class="soft small" style="padding-top: 10px">
+                    A security group has no deny rules. What no rule allows is refused.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </figure>
+          <table class="stack">
+            <thead>
+              <tr>
+                <th></th>
+                <th>Network ACL</th>
+                <th>Security group</th>
+              </tr>
+            </thead>
+            <tbody id="cmp"></tbody>
+          </table>
+          <p>
+            The best rule for a database names a group instead of an address: “accept port 3306 from the web servers’
+            security group”. Add ten web servers tomorrow, and the rule still fits.
+          </p>
+          <p class="trap">
+            <b>Exam trap.</b> “Block this one address” points to the network ACL, because a security group can’t refuse.
+            “Only the web servers may reach the database” points to the security group.
+          </p>
+          <p class="watch">
+            Watch: <a href="https://www.youtube.com/watch?v=JWoNu2Mtpdg">Security Groups vs. NACLs in AWS</a>
+            <span class="soft">Tiny Technical Tutorials, 2 min</span>. Longer:
+            <a href="https://www.youtube.com/watch?v=Qrg0gsehllY">Security Groups and Network ACLs</a>
+            <span class="soft">Digital Cloud Training, 15 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="logs">
+        <div class="in page">
+          <div class="lead">
+            <h2>Flow logs show who was refused</h2>
+            <div>
+              <p>
+                VPC Flow Logs write one line for each flow of packets: from whom, to whom, on which port, how much, and
+                whether it was accepted or rejected. A question and its answer are two flows, so they make two lines.
+                The content is never recorded, and the traffic isn’t slowed down.
+              </p>
+              <p>
+                Three complaints reached the shop this morning. For each one, find the line that explains it. The filter
+                is the same one AWS offers.
+              </p>
+            </div>
+          </div>
+          <div class="btns pick" id="lCase" role="group" aria-label="Complaint"></div>
+          <div class="case">
+            <p class="say" id="lSay" aria-live="polite"></p>
+            <div class="list">
+              <div class="btns pick" id="lFilter" role="group" aria-label="Filter" style="margin-bottom: 10px"></div>
+              <div class="rows" id="lRows"></div>
+            </div>
+            <div class="detail">
+              <dl class="fields" id="lFields"></dl>
+              <p class="raw mono" id="lRaw"></p>
+            </div>
+          </div>
+          <div class="facts">
+            <div>
+              <h3>Where you switch them on</h3>
+              <p>For a whole VPC, for one subnet, or for one network interface (ENI).</p>
+            </div>
+            <div>
+              <h3>How often</h3>
+              <p>One line per flow every 10 minutes, or every minute if you ask for it. They are not live.</p>
+            </div>
+            <div>
+              <h3>Where they go</h3>
+              <p>Amazon S3, CloudWatch Logs or Amazon Data Firehose.</p>
+            </div>
+            <div>
+              <h3>What they leave out</h3>
+              <p>The content of the packets, and some of AWS’s own traffic, such as calls to the Amazon DNS server.</p>
+            </div>
+          </div>
+          <p class="trap">
+            <b>Exam trap.</b> Flow Logs answer “was this connection accepted?”. AWS CloudTrail answers “who changed that
+            rule?”.
+          </p>
+        </div>
+      </section>
+
+      <section class="band night" id="connect">
+        <div class="in">
+          <div class="lead">
+            <h2>Two networks shake hands, many need a hub</h2>
+            <div>
+              <p>
+                Peering joins two VPCs with private addresses, in the same Region or another, in your account or someone
+                else’s, once the other side accepts. Their ranges must not overlap, and each side needs a route to the
+                other.
+              </p>
+              <p>A packet leaves VPC 1 for VPC 3. Open and close the peerings to find the only way through.</p>
+            </div>
+          </div>
+          <div class="duo">
+            <figure class="stage">
+              <h3>Peering: two by two</h3>
+              <canvas
+                id="peer"
+                role="img"
+                aria-label="Three VPCs that can be joined two by two. A packet tries to go from VPC 1 to VPC 3."
+              ></canvas>
+              <div class="deck">
+                <p class="log" id="pLog" aria-live="polite"></p>
+                <div class="btns">
+                  <label class="sw"><input type="checkbox" id="p12" checked />1 and 2</label
+                  ><label class="sw"><input type="checkbox" id="p23" checked />2 and 3</label
+                  ><label class="sw"><input type="checkbox" id="p13" />1 and 3</label>
+                </div>
+              </div>
+            </figure>
+            <figure class="stage">
+              <h3>Transit Gateway: one hub</h3>
+              <canvas
+                id="mesh"
+                role="img"
+                aria-label="The same networks joined two by two on the left, and joined to one central hub on the right."
+              ></canvas>
+              <div class="deck">
+                <p class="log" id="mLog" aria-live="polite"></p>
+                <div class="slide">
+                  <label for="mN">VPCs to join</label><input type="range" id="mN" min="2" max="40" value="8" /><output
+                    id="mNo"
+                    for="mN"
+                    >8</output
+                  >
+                </div>
+              </div>
+            </figure>
+          </div>
+          <div class="lead">
+            <h3>A private door to S3</h3>
+            <p>
+              The shop’s private server sends its photos to Amazon S3. A VPC endpoint lets it do that without going out
+              to the internet, and for S3 it also removes a bill.
+            </p>
+          </div>
+          <figure class="stage">
+            <canvas
+              id="endp"
+              role="img"
+              aria-label="A private server sends photos to Amazon S3, either through the NAT gateway and the internet gateway or straight through a gateway endpoint."
+            ></canvas>
+            <div class="deck">
+              <p class="log" id="eLog" aria-live="polite"></p>
+              <div class="slide">
+                <label for="eGb">GB sent each month</label
+                ><input type="range" id="eGb" min="0" max="5000" step="100" value="1000" /><output id="eGbo" for="eGb"
+                  >1,000</output
+                >
+              </div>
+              <div class="btns">
+                <label class="sw"><input type="checkbox" id="eOn" />Gateway endpoint for S3</label>
+              </div>
+            </div>
+          </figure>
+          <div class="facts">
+            <div>
+              <h3>VPC peering</h3>
+              <p>Two VPCs, one connection. Free to create. You pay only for data that crosses a zone or a Region.</p>
+            </div>
+            <div>
+              <h3>Transit Gateway <span class="soft" lang="fr">passerelle de transit</span></h3>
+              <p>
+                One hub for thousands of VPCs, VPN tunnels and Direct Connect lines. In Ohio, $0.05 an hour for each
+                attachment, plus the data.
+              </p>
+            </div>
+            <div>
+              <h3>Gateway endpoint</h3>
+              <p>For Amazon S3 and DynamoDB only. Free. It is one more line in the route table.</p>
+            </div>
+            <div>
+              <h3>Interface endpoint</h3>
+              <p>
+                For most other AWS services and for partners, through AWS PrivateLink. It takes a private address in
+                your subnet, and it is billed by the hour and by the GB.
+              </p>
+            </div>
+          </div>
+          <p class="trap">
+            <b>Exam trap.</b> “A is joined to B, B is joined to C, how does A reach C?” Never through B. Add a peering
+            between A and C, or put all three on a transit gateway.
+          </p>
+          <p class="watch">
+            Watch: <a href="https://www.youtube.com/watch?v=OkrqCnMtDzc">AWS Transit Gateway</a>
+            <span class="soft">Digital Cloud Training, 10 min</span>. Longer:
+            <a href="https://www.youtube.com/watch?v=jo3X_aay4Vs">VPC Endpoints</a>
+            <span class="soft">Be A Better Dev, 17 min</span>. To practice:
+            <a href="https://www.youtube.com/watch?v=erCLEaPERUc">How to Configure VPC Peering</a>
+            <span class="soft">Digital Cloud Training, 10 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="hybrid">
+        <div class="in">
+          <div class="lead">
+            <h2>A tunnel through the internet, or a road of your own</h2>
+            <div>
+              <p>
+                The shop still has servers in its office. Both services join that building to the VPC. Site-to-Site VPN
+                (<i lang="fr">VPN de site à site</i>) builds an encrypted tunnel over the internet line you already
+                have. Direct Connect (<i lang="fr">connexion directe</i>) is a private cable, installed with a partner.
+              </p>
+              <p>Slow the internet down, then read what travels on each line.</p>
+            </div>
+          </div>
+          <div class="duo">
+            <figure class="stage">
+              <h3>Site-to-Site VPN</h3>
+              <canvas
+                id="tun"
+                role="img"
+                aria-label="An office joined to a VPC by an encrypted tunnel through the internet, with a chart of the delay."
+              ></canvas>
+              <div class="deck"><p class="log" id="tunLog" aria-live="polite"></p></div>
+            </figure>
+            <figure class="stage">
+              <h3>Direct Connect</h3>
+              <canvas
+                id="dx"
+                role="img"
+                aria-label="An office joined to a VPC by a private cable, with a chart of the delay."
+              ></canvas>
+              <div class="deck"><p class="log" id="dxLog" aria-live="polite"></p></div>
+            </figure>
+          </div>
+          <div class="btns page" style="justify-content: center">
+            <label class="sw"><input type="checkbox" id="yJam" />Traffic jam on the internet</label
+            ><label class="sw"><input type="checkbox" id="ySpy" />Read what travels</label
+            ><label class="sw"><input type="checkbox" id="yEnc" />Encrypt Direct Connect too</label>
+          </div>
+          <table class="stack">
+            <thead>
+              <tr>
+                <th></th>
+                <th>Site-to-Site VPN</th>
+                <th>Direct Connect</th>
+              </tr>
+            </thead>
+            <tbody id="hyb"></tbody>
+          </table>
+          <p class="soft small">
+            The delays in the drawing are simulated. Prices are AWS’s list prices for US East (Ohio).
+          </p>
+          <p>
+            You can use both: the VPN this week, Direct Connect when the cable is ready, and the VPN kept as a backup.
+          </p>
+          <p class="trap">
+            <b>Exam trap.</b> Private and encrypted are two promises, and Direct Connect makes only the first one by
+            default. If a question wants both, run a VPN over Direct Connect.
+          </p>
+          <p class="watch">
+            Watch:
+            <a href="https://www.youtube.com/watch?v=V0BR7gD05Ww" lang="fr"
+              >AWS Site to Site VPN et AWS Direct Connect</a
+            >
+            <span class="soft">LeCloudFacile, in French, 7 min</span>. In English:
+            <a href="https://www.youtube.com/watch?v=A_1pXqChn3s">Hybrid Cloud with AWS VPN and AWS Direct Connect</a>
+            <span class="soft">Digital Cloud Training, 6 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band field" id="client">
+        <div class="in">
+          <div class="lead">
+            <h2>Client VPN brings one laptop inside</h2>
+            <div>
+              <p>
+                An employee at home needs the database, which has only a private address. AWS Client VPN gives that one
+                laptop an encrypted tunnel into the VPC. Go through the three steps, then take the road on to the
+                office.
+              </p>
+            </div>
+          </div>
+          <figure class="stage">
+            <canvas
+              id="roam"
+              role="img"
+              aria-label="A laptop at home, the internet, the VPC with its database, and the office. The tunnel appears step by step."
+            ></canvas>
+            <div class="deck">
+              <p class="log" id="kLog" aria-live="polite"></p>
+              <div class="btns">
+                <button class="btn" id="kNext"></button><button class="btn" id="kReset" disabled>Start again</button>
+              </div>
+            </div>
+          </figure>
+          <div class="facts">
+            <div>
+              <h3>Building or person?</h3>
+              <p>Site-to-Site VPN joins a whole building. Client VPN joins one person and one device at a time.</p>
+            </div>
+            <div>
+              <h3>Who may enter</h3>
+              <p>
+                Authorization rules say which networks each group of people can reach. At first nobody reaches anything.
+                Security groups check after that.
+              </p>
+            </div>
+            <div>
+              <h3>How people log in</h3>
+              <p>With a certificate, with Active Directory, or with the company’s single sign-on (SAML).</p>
+            </div>
+            <div>
+              <h3>What it costs</h3>
+              <p>In Ohio, $0.10 an hour for each subnet you attach, plus $0.05 an hour for each person connected.</p>
+            </div>
+          </div>
+          <p class="trap">
+            <b>Exam trap.</b> Count what has to connect. An office or a data center: Site-to-Site VPN. Employees at home
+            or on the road: Client VPN.
+          </p>
+          <p class="watch">
+            Watch: <a href="https://www.youtube.com/watch?v=St8y0xZSn3c">AWS Client VPN</a>
+            <span class="soft">Digital Cloud Training, 24 min</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="clues">
+        <div class="in page">
+          <div class="lead">
+            <h2>Eleven clues, eleven answers</h2>
+            <p>
+              Exam questions describe a need and leave out the name. Cover the answers and test yourself. When you know
+              all eleven, take the quiz.
+            </p>
+          </div>
+          <div class="btns">
+            <label class="sw"><input type="checkbox" id="cover" />Cover the answers</label>
+          </div>
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Clue</th>
+                <th>Answer</th>
+                <th>Why</th>
+              </tr>
+            </thead>
+            <tbody id="clue"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="band field" id="details">
+        <div class="in">
+          <div class="lead">
+            <h2>Twelve details to get right</h2>
+            <p>
+              Each line was checked against AWS’s own page on 24 December 2026. If you are short of time, learn the four
+              in bold.
+            </p>
+          </div>
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Topic</th>
+                <th>What is true today</th>
+                <th>AWS source</th>
+              </tr>
+            </thead>
+            <tbody id="facts"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="band night" id="quiz">
+        <div class="in">
+          <div class="lead">
+            <h2>Twelve questions in the style of the exam</h2>
+            <p>
+              Answer from memory. Each answer explains why the tempting choice is wrong, and the end tells you which
+              chapter to read again.
+            </p>
+          </div>
+          <div class="exam">
+            <div class="quiz" id="qz"></div>
+            <aside>
+              <h3>Two more names to know</h3>
+              <p>
+                AWS’s
+                <a
+                  href="https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain3.html"
+                  >exam guide</a
+                >
+                lists them with the network services.
+              </p>
+              <p>
+                <b>Amazon Route 53</b> is DNS. It turns a name such as shop.example into an address.
+                <a href="https://www.youtube.com/watch?v=tUbz5vOEMDw">Video in French, 2 min</a>
+              </p>
+              <p>
+                <b>Amazon Inspector</b> scans your servers for known weaknesses and for ports left open to the network.
+                <a href="https://www.youtube.com/watch?v=Dcs2w5bEoQA">Video in French, 4 min</a>
+              </p>
+              <h3 style="margin-top: 10px">Go further</h3>
+              <p>
+                <a href="https://www.youtube.com/watch?v=nXBqxnp5ybY">AWS Networking Fundamentals</a>, re:Invent 2025,
+                59 min
+              </p>
+              <p>The servers themselves are in the lesson <a href="../ec2/">EC2 explained</a>.</p>
+            </aside>
+          </div>
+          <p class="soft small">
+            Part of <a href="../">Cloud Vitrine</a>. Independent study material, based on a French revision sheet by
+            <a href="https://lecloudfacile.com">LeCloudFacile</a>. Not made or endorsed by AWS.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script src="lesson.js"></script>
+  </body>
+</html>

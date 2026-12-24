@@ -1,0 +1,24 @@
+{
+  "name": "cloud-vitrine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive AWS lessons with animations, narrated films and quizzes",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node tests/run.mjs",
+    "film": "node films/make.mjs",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "kokoro-js": "1.2.1",
+    "mp4-muxer": "5.2.2",
+    "prettier": "^3.6.2",
+    "puppeteer-core": "26.3.0"
+  },
+  "prettier": {
+    "printWidth": 120,
+    "singleQuote": true
+  }
+}

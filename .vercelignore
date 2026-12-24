@@ -1,0 +1,4 @@
+# only the website is uploaded, not the scripts that make and test it
+/*
+!/site
+!/vercel.json
